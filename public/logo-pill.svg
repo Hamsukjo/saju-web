@@ -1,0 +1,25 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="430" height="120" viewBox="0 0 430 120" role="img" aria-label="&#xC804;&#xCE58;&#xC0AC;&#xC8FC; &#xB85C;&#xACE0;">
+  <defs>
+    <linearGradient id="leftGrad" x1="3" y1="3" x2="215" y2="117" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#c8f59b" />
+      <stop offset="1" stop-color="#9edb63" />
+    </linearGradient>
+    <linearGradient id="rightGrad" x1="215" y1="3" x2="427" y2="117" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" />
+      <stop offset="1" stop-color="#ebf0ee" />
+    </linearGradient>
+    <clipPath id="pillClip">
+      <rect x="3" y="3" width="424" height="114" rx="57" />
+    </clipPath>
+  </defs>
+  <rect x="3" y="3" width="424" height="114" rx="57" fill="url(#rightGrad)" />
+  <g clip-path="url(#pillClip)">
+    <rect x="3" y="3" width="210" height="114" fill="url(#leftGrad)" />
+  </g>
+  <rect x="211" y="8" width="4" height="104" fill="#111111" />
+  <rect x="3" y="3" width="424" height="114" rx="57" fill="none" stroke="#111111" stroke-width="6" />
+  <path d="M315 30H360" stroke="#111111" stroke-width="6" stroke-linecap="round" />
+  <path d="M377 30c13 0 24 7 30 20" fill="none" stroke="#111111" stroke-width="6" stroke-linecap="round" />
+  <text x="55" y="82" fill="#111111" font-size="66" font-family="BMDOHYEON, sans-serif" font-weight="700">&#xC804;&#xCE58;</text>
+  <text x="228" y="82" fill="#9edb63" font-size="66" font-family="BMDOHYEON, sans-serif" font-weight="700">&#xC0AC;&#xC8FC;</text>
+</svg>

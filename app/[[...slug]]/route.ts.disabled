@@ -1,0 +1,705 @@
+import { readMirroredPageHtml, resolveMirroredPage } from "../../lib/mirror";
+
+const HTML_HEADERS = {
+  "content-type": "text/html; charset=utf-8",
+  "cache-control": "no-store",
+};
+
+const FAVICON_HREF = "/logo-photoroom.png";
+const HEADER_LOGO_HREF = "/logo-photoroom.png";
+const BRAND = {
+  old: "\uC0AC\uC8FC\uC544\uC774",
+  next: "\uC804\uCE58\uC0AC\uC8FC",
+};
+
+// Keep this file ASCII-only (use \\u escapes) to avoid Windows console encoding issues.
+const STR = {
+  kr: {
+    koreaBizTitle: "\uD55C\uAD6D \uC0AC\uC5C5\uC790",
+    bizInfoTitle: "\uC0AC\uC5C5\uC790\uB4F1\uB85D\uC815\uBCF4",
+    usBizTitle: "\uBBF8\uAD6D \uC0AC\uC5C5\uC790",
+    labelBusinessNo: "\uC0AC\uC5C5\uC790\uB4F1\uB85D\uBC88\uD638",
+    labelOnlineNo: "\uD1B5\uC2E0\uD310\uB9E4\uBC88\uD638",
+    labelCompany: "\uC0C1\uD638",
+    labelOwner: "\uB300\uD45C",
+    labelAddress: "\uC8FC\uC18C",
+    labelEmail: "\uC774\uBA54\uC77C",
+    labelPhone: "\uC804\uD654",
+    labelPhoneNo: "\uC804\uD654\uBC88\uD638",
+  },
+  sensitive: {
+    companyEn: "OOO",
+    nameEn: "OOO",
+    nameKr: "\uC815\uD604\uC544",
+    domain: "OOO",
+  },
+};
+
+const STYLE_BLOCK = `<style id="global-style-patch">
+@font-face {
+  font-family: "BMDOHYEON";
+  src: url("/fonts/BMDOHYEON_ttf.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+html, body, button, input, textarea, select {
+  font-family: "BMDOHYEON", sans-serif !important;
+}
+
+/* Enlarge only the header logo image without changing header section height. */
+header a[href="/"] img {
+  height: 28px !important;
+  width: 72px !important;
+  max-width: none !important;
+  object-fit: cover !important;
+  object-position: center !important;
+}
+
+/* Theme override: align UI colors to logo green (#A7E26D). */
+:root {
+  --logo-green: #a7e26d;
+  --logo-green-hover: #97d258;
+  --logo-green-soft: #dff3c7;
+  --logo-green-deep: #6fae36;
+}
+
+.bg-yellow_custom {
+  background-color: var(--logo-green) !important;
+}
+.bg-green_custom {
+  background-color: var(--logo-green) !important;
+}
+.hover\\:bg-yellow_custom\\/90:hover {
+  background-color: var(--logo-green-hover) !important;
+}
+.hover\\:bg-green_custom:hover,
+.hover\\:bg-green_custom\\/90:hover {
+  background-color: var(--logo-green-hover) !important;
+}
+.active\\:bg-pink-100:active {
+  background-color: var(--logo-green-soft) !important;
+}
+.border-green_custom {
+  border-color: var(--logo-green) !important;
+}
+.text-green_custom {
+  color: var(--logo-green-deep) !important;
+}
+.text-pink-500,
+.animate-sparkle {
+  color: var(--logo-green-deep) !important;
+}
+.hover\\:bg-pink-500:hover {
+  background-color: var(--logo-green-hover) !important;
+}
+
+/* Kakao login button: keep KakaoTalk yellow (do not use theme green) */
+button[data-kakao-login="1"] {
+  background-color: #fee500 !important;
+  color: #111111 !important;
+}
+button[data-kakao-login="1"]:hover {
+  background-color: #fdd835 !important;
+}
+button[data-kakao-login="1"] svg {
+  color: #111111 !important;
+}
+</style>`;
+
+// Important: avoid any literal `${` inside this template string.
+const SCRIPT_BLOCK = `<script id="global-dom-patch">
+(function () {
+  function safe(fn) { try { fn(); } catch (_) {} }
+  function escRe(s) { return s.replace(/[-\\/\\\\^$*+?.()|[\\]{}]/g, "\\\\$&"); }
+
+  var KR = {
+    brandOld: "\\uC0AC\\uC8FC\\uC544\\uC774",
+    brandNext: "\\uC804\\uCE58\\uC0AC\\uC8FC",
+    kakao: "\\uCE74\\uCE74\\uC624",
+    loginCtaCompact: "\\uB85C\\uADF8\\uC778/\\uD68C\\uC6D0\\uAC00\\uC785",
+    tabSaju: "\\uC0AC\\uC8FC",
+    tabGoonghap: "\\uAD81\\uD569",
+    tabFortune: "\\uC6B4\\uC138",
+    koreaBizTitle: "\\uD55C\\uAD6D \\uC0AC\\uC5C5\\uC790",
+    bizInfoTitle: "\\uC0AC\\uC5C5\\uC790\\uB4F1\\uB85D\\uC815\\uBCF4",
+    usBizTitle: "\\uBBF8\\uAD6D \\uC0AC\\uC5C5\\uC790",
+    labelBusinessNo: "\\uC0AC\\uC5C5\\uC790\\uB4F1\\uB85D\\uBC88\\uD638",
+    labelOnlineNo: "\\uD1B5\\uC2E0\\uD310\\uB9E4\\uBC88\\uD638",
+    labelCompany: "\\uC0C1\\uD638",
+    labelOwner: "\\uB300\\uD45C",
+    labelAddress: "\\uC8FC\\uC18C",
+    labelEmail: "\\uC774\\uBA54\\uC77C",
+    labelPhone: "\\uC804\\uD654",
+    labelPhoneNo: "\\uC804\\uD654\\uBC88\\uD638"
+  };
+
+  var HYPH = "[-\\u2010\\u2011\\u2012\\u2013\\u2212]";
+  var reEmail = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g;
+  var reEmailPrefix = /[A-Za-z0-9._%+-]+@/g;
+  var reBizNo = new RegExp("\\\\b\\\\d{3}" + HYPH + "\\\\d{2}" + HYPH + "\\\\d{3,5}\\\\b", "g");
+  var rePhone = new RegExp("\\\\b0\\\\d{1,2}" + HYPH + "\\\\d{3,4}" + HYPH + "\\\\d{4}\\\\b", "g");
+  var reOnlineNo = new RegExp("\\\\b20\\\\d{2}" + HYPH + "[^\\\\s<\\\"']{2,40}" + HYPH + "\\\\d{2,6}\\\\b", "g");
+  var reSeoulAddr = /\\uC11C\\uC6B8(?:\\uD2B9\\uBCC4\\uC2DC|\\uC2DC)?[^<\\n\\\"']{0,80}\\d{1,4}[^<\\n\\\"']{0,80}/g;
+
+  function replaceLabelValue(text, label, valuePattern) {
+    var re = new RegExp("(" + escRe(label) + "(?:\\\\s*:\\\\s*|\\\\s+))" + valuePattern, "g");
+    return text.replace(re, "$1OOO");
+  }
+
+  function maskValues(text) {
+    var out = text;
+
+    // Brand rename
+    out = out.split(KR.brandOld).join(KR.brandNext);
+
+    // Titles (keep as a title change, not value masking)
+    out = out.replace(new RegExp(KR.koreaBizTitle.replace(/\\\\s+/g, "\\\\s*"), "g"), KR.bizInfoTitle);
+
+    // Generic value patterns
+    out = out.replace(reEmail, "OOO");
+    out = out.replace(reEmailPrefix, "OOO"); // catch split nodes like "name@"
+    out = out.replace(reBizNo, "OOO");
+    out = out.replace(rePhone, "OOO");
+    out = out.replace(reOnlineNo, "OOO");
+    out = out.replace(reSeoulAddr, "OOO");
+
+    // Keep labels, mask only values after them
+    out = replaceLabelValue(out, KR.labelBusinessNo, "\\\\S+");
+    out = replaceLabelValue(out, KR.labelOnlineNo, "\\\\S+");
+    out = replaceLabelValue(out, KR.labelCompany, "[^\\\\n<\\\"']+");
+    out = replaceLabelValue(out, KR.labelOwner, "[^\\\\n<\\\"']+");
+    out = replaceLabelValue(out, KR.labelAddress, "[^\\\\n<\\\"']+");
+    out = replaceLabelValue(out, KR.labelEmail, "\\\\S+");
+    out = replaceLabelValue(out, KR.labelPhoneNo, "\\\\S+");
+    out = replaceLabelValue(out, KR.labelPhone, "\\\\S+");
+
+    return out;
+  }
+
+  function patchHead() {
+    // Title + meta tags can be re-hydrated by the original Next bundle.
+    safe(function () {
+      if (document && typeof document.title === "string") {
+        document.title = document.title.split(KR.brandOld).join(KR.brandNext);
+      }
+      document.querySelectorAll("meta[content]").forEach(function (m) {
+        var c = m.getAttribute("content");
+        if (!c) return;
+        if (c.indexOf(KR.brandOld) === -1) return;
+        m.setAttribute("content", c.split(KR.brandOld).join(KR.brandNext));
+      });
+    });
+  }
+
+  function maskTextNodes() {
+    var root = document.body || document.documentElement;
+    if (!root) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    var node;
+    while ((node = walker.nextNode())) {
+      if (!node || !node.nodeValue) continue;
+      var p = node.parentElement;
+      if (!p) continue;
+      var tag = p.tagName;
+      if (tag === "SCRIPT" || tag === "STYLE" || tag === "NOSCRIPT") continue;
+      var before = node.nodeValue;
+      var after = maskValues(before);
+      if (after !== before) node.nodeValue = after;
+    }
+  }
+
+  function renameKoreanBusinessTitle() {
+    var els = document.querySelectorAll("h1,h2,h3,h4,h5,h6,span,div,p,strong,b");
+    els.forEach(function (el) {
+      var t = (el.textContent || "").replace(/\\s+/g, "");
+      if (t === KR.koreaBizTitle.replace(/\\s+/g, "")) {
+        el.textContent = KR.bizInfoTitle;
+      }
+    });
+  }
+
+  function removeUsBusinessSection() {
+    var els = document.querySelectorAll("h1,h2,h3,h4,h5,h6,span,div,p,strong,b");
+    els.forEach(function (el) {
+      var t = (el.textContent || "").replace(/\\s+/g, "");
+      if (t !== KR.usBizTitle.replace(/\\s+/g, "")) return;
+      var block = el.closest("section") || el.closest("article") || el.parentElement;
+      if (!block) return;
+      block.remove();
+    });
+  }
+
+  function patchSocialLinks() {
+    document.querySelectorAll("a").forEach(function (a) {
+      var href = (a.getAttribute("href") || "").toLowerCase();
+      var aria = (a.getAttribute("aria-label") || "").toLowerCase();
+      var isSocial =
+        href.indexOf("instagram.com") !== -1 ||
+        href.indexOf("x.com") !== -1 ||
+        href === "#" ||
+        aria.indexOf("instagram") !== -1 ||
+        aria === "x (twitter)" ||
+        aria === "x";
+      if (isSocial) {
+        a.setAttribute("href", "about:blank");
+        a.setAttribute("target", "_blank");
+        a.setAttribute("rel", "noopener noreferrer");
+      }
+    });
+  }
+
+  function ensureYoutubeLeftOfSocial() {
+    var social = document.querySelector('a[aria-label*="Instagram"], a[href*="instagram.com"]');
+    if (!social || !social.parentElement) return;
+    var wrap = social.parentElement;
+    if (wrap.querySelector('a[data-social="youtube"]')) return;
+    var youtube = document.createElement("a");
+    youtube.setAttribute("data-social", "youtube");
+    youtube.setAttribute("href", "about:blank");
+    youtube.setAttribute("target", "_blank");
+    youtube.setAttribute("rel", "noopener noreferrer");
+    youtube.setAttribute("aria-label", "YouTube");
+    youtube.className = "p-2 rounded-full hover:bg-gray-100 transition-colors";
+    youtube.textContent = "YouTube";
+    wrap.insertBefore(youtube, wrap.firstChild);
+  }
+
+  function replaceBottomTabIcons() {
+    var rules = [
+      { selector: "svg.lucide-cat", key: "cat", emoji: "\\uD83E\\uDE7A" },
+      { selector: "svg.lucide-heart", key: "heart", emoji: "\\uD83D\\uDC8A" },
+      { selector: "svg.lucide-sparkles", key: "sparkles", emoji: "\\uD83C\\uDFE5" }
+    ];
+    rules.forEach(function (rule) {
+      document.querySelectorAll(rule.selector).forEach(function (svg) {
+        var parent = svg.parentElement;
+        if (!parent) return;
+        var marker = parent.querySelector('span[data-tab-emoji="' + rule.key + '"]');
+        if (!marker) {
+          marker = document.createElement("span");
+          marker.setAttribute("data-tab-emoji", rule.key);
+          marker.style.fontSize = "24px";
+          marker.style.lineHeight = "1";
+          marker.style.display = "inline-block";
+          marker.style.marginBottom = "4px";
+          parent.insertBefore(marker, svg);
+        }
+        marker.textContent = rule.emoji;
+        svg.remove();
+      });
+    });
+  }
+
+  function ensureHeaderLogoImage() {
+    // Keep the header logo as an actual image and force it to /logo-photoroom.png.
+    document.querySelectorAll("header a[href='/']").forEach(function (a) {
+      if (!a) return;
+
+      a.querySelectorAll("[data-logo-text='1']").forEach(function (n) { n.remove(); });
+
+      var img = a.querySelector("img");
+      if (!img) {
+        while (a.firstChild) a.removeChild(a.firstChild);
+        img = document.createElement("img");
+        img.setAttribute("alt", "logo");
+        img.setAttribute("width", "100");
+        img.setAttribute("height", "40");
+        img.className = "h-12 w-auto object-contain";
+        img.style.color = "transparent";
+        a.appendChild(img);
+      }
+
+      img.className = "h-12 w-auto object-contain";
+      img.style.height = "28px";
+      img.style.width = "72px";
+      img.style.maxWidth = "none";
+      img.style.objectFit = "cover";
+      img.style.objectPosition = "center";
+      img.setAttribute("src", "/logo-photoroom.png");
+      if (img.hasAttribute("srcset")) img.removeAttribute("srcset");
+    });
+  }
+
+  function patchKakaoLoginButtonColor() {
+    var path = "";
+    try { path = (location && location.pathname) || ""; } catch (_) {}
+    if (path.indexOf("/auth/login") !== 0) return;
+
+    document.querySelectorAll("button").forEach(function (btn) {
+      if (!btn || btn.getAttribute("data-kakao-login") === "1") return;
+      var t = btn.textContent || "";
+      if (t.indexOf(KR.kakao) === -1) return;
+      // Avoid picking up non-login buttons like "KakaoPay" if present.
+      if (t.indexOf("\\uC2DC\\uC791") === -1 && t.indexOf("\\uB85C\\uADF8\\uC778") === -1) return;
+      btn.setAttribute("data-kakao-login", "1");
+    });
+  }
+
+  function patchHomeMainCopy() {
+    // Replace homepage marketing copy with a new version.
+    // We only patch on "/" and only when we detect the original copy.
+    var path = "";
+    try { path = (location && location.pathname) || ""; } catch (_) {}
+    if (path !== "/" && path !== "") return;
+
+    // Find the home copy block by its "990" heading that includes the brand name.
+    var heading = null;
+    document.querySelectorAll("h2").forEach(function (h2) {
+      if (heading) return;
+      var t = h2 && h2.textContent ? h2.textContent : "";
+      if (t.indexOf("990") === -1) return;
+      if (t.indexOf(KR.brandNext) === -1) return;
+      heading = h2;
+    });
+    if (!heading) return;
+
+    var container = heading;
+    while (container && container.parentElement) {
+      if (
+        container.classList &&
+        container.classList.contains("px-6") &&
+        container.classList.contains("py-12")
+      ) {
+        break;
+      }
+      container = container.parentElement;
+    }
+    if (!container || !container.querySelectorAll) return;
+
+    var ps = container.querySelectorAll("p");
+    if (!ps || ps.length < 3) return;
+
+    // p1: original first paragraph -> new copy
+    var p1 = ps[0];
+    if (p1 && (p1.textContent || "").indexOf("\\uD639\\uC2DC") !== -1) {
+      p1.innerHTML =
+        "\\uC18C\\uBB38 \\uB4E3\\uACE0 \\uC624\\uC168\\uB098\\uC694?<br/>990\\uC6D0\\uC5D0 \\uC774\\uB807\\uAC8C \\uC815\\uD655\\uD55C \\uC6B4\\uBA85 \\uC9C4\\uB2E8\\uC11C\\uB294 \\uCC98\\uC74C\\uC774\\uB798\\uC694.";
+    }
+
+    // p2: original second paragraph -> new copy
+    var p2 = ps[1];
+    if (p2 && (p2.textContent || "").indexOf("\\uD568\\uAED8\\uD55C") !== -1) {
+      p2.innerHTML =
+        '<span class="font-bold text-xl text-pink-500">100\\uB9CC \\uBA85</span>\\uC774 \\uBC1B\\uC740 \\uC804\\uCE58\\uC0AC\\uC8FC \\uC9C4\\uB2E8.<br/>\\uB2F9\\uC2E0\\uC758 \\uC6B4\\uBA85 \\uCC98\\uBC29\\uC804, \\uC9C0\\uAE08 \\uD655\\uC778\\uD558\\uC138\\uC694.';
+    }
+
+    // p3: original third paragraph -> new copy
+    var p3 = ps[2];
+    if (p3 && (p3.textContent || "").indexOf("\\uBCF4\\uB780") !== -1) {
+      p3.innerHTML =
+        "\\uAF2D \\uCEE4\\uD50C\\uB9CC \\uAD81\\uD569\\uC744 \\uC9C4\\uB2E8\\uD574\\uC57C \\uD558\\uB098\\uC694?<br/>\\uC5C4\\uB9C8\\uC640 \\uB098, \\uC544\\uC774\\uB3CC\\uACFC \\uD32C, \\uCE5C\\uAD6C\\uB4E4\\uAE4C\\uC9C0 \\u2014<br/>\\uBAA8\\uB4E0 \\uAD00\\uACC4\\uC758 \\uAD81\\uD569 \\uC9C4\\uB2E8\\uC744 \\uCC98\\uBC29\\uD558\\uB294<br/>\\uC6B4\\uBA85\\uC758\\uB8CC\\uC758 \\uC138\\uACC4\\uB85C \\uCD08\\uB300\\uD569\\uB2C8\\uB2E4.";
+    }
+  }
+
+  function installBottomTabLoginGuard() {
+    // When logged out, block bottom-tab navigation to service pages so protected content never flashes.
+    // Redirect straight to the login page with ?redirect=... instead.
+    if (window.__bottomTabLoginGuardInstalled) return;
+    window.__bottomTabLoginGuardInstalled = 1;
+
+    function isProbablyLoggedOut() {
+      try {
+        var header = document.querySelector("header");
+        if (!header) return true;
+        var compact = (header.textContent || "").replace(/\\s+/g, "");
+        return compact.indexOf(KR.loginCtaCompact) !== -1;
+      } catch (_) {
+        return true;
+      }
+    }
+
+    function toLoginUrl(targetPath) {
+      var p = targetPath || "/";
+      if (p.charAt(0) !== "/") p = "/" + p;
+      return "/auth/login?redirect=" + encodeURIComponent(p);
+    }
+
+    document.addEventListener(
+      "click",
+      function (ev) {
+        try {
+          var t = ev && ev.target;
+          if (!t || !t.closest) return;
+
+          // Bottom tab bar container (stable Tailwind classes from the bundled layout).
+          var bottom = t.closest("div.fixed.bottom-0.left-0.right-0");
+          if (!bottom) return;
+
+          var nav = bottom.querySelector("nav");
+          if (!nav) return;
+
+          // Find the tab tile (direct child of the nav).
+          var tile = t.closest("div");
+          while (tile && tile.parentElement && tile.parentElement !== nav) {
+            tile = tile.parentElement;
+          }
+          if (!tile || tile.parentElement !== nav) return;
+
+          // Determine which tab was clicked.
+          var labelEl = tile.querySelector("span.font-bold");
+          var label = labelEl ? (labelEl.textContent || "").trim() : "";
+          var targetPath = "";
+          if (label.indexOf(KR.tabSaju) !== -1) targetPath = "/service/saju";
+          else if (label.indexOf(KR.tabGoonghap) !== -1) targetPath = "/service/goonghap";
+          else if (label.indexOf(KR.tabFortune) !== -1) targetPath = "/service/fortune";
+          else return;
+
+          if (!isProbablyLoggedOut()) return;
+
+          if (ev.preventDefault) ev.preventDefault();
+          if (ev.stopPropagation) ev.stopPropagation();
+          if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+
+          location.href = toLoginUrl(targetPath);
+        } catch (_) {}
+      },
+      true
+    );
+  }
+
+  function runPatch() {
+    safe(installBottomTabLoginGuard);
+    safe(patchHead);
+    safe(maskTextNodes);
+    safe(renameKoreanBusinessTitle);
+    safe(removeUsBusinessSection);
+    safe(patchSocialLinks);
+    safe(ensureYoutubeLeftOfSocial);
+    safe(replaceBottomTabIcons);
+    safe(ensureHeaderLogoImage);
+    safe(patchKakaoLoginButtonColor);
+    safe(patchHomeMainCopy);
+  }
+
+  var scheduled = false;
+  function schedulePatch() {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(function () {
+      scheduled = false;
+      runPatch();
+    });
+  }
+
+  runPatch();
+  var observer = new MutationObserver(schedulePatch);
+  // Observe only the attributes we care about. Observing all attributes causes heavy jank
+  // with animated SVG (e.g. Lottie) because it mutates attributes every frame.
+  observer.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ["href", "src", "aria-label", "content"],
+  });
+})();
+</script>`;
+
+function hasAssetExtension(pathname: string): boolean {
+  return /\.[a-zA-Z0-9]{1,8}$/.test(pathname);
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function replaceLabelValue(text: string, label: string, valuePattern: string): string {
+  const re = new RegExp(`(${label}(?:\\s*:\\s*|\\s+))${valuePattern}`, "g");
+  return text.replace(re, "$1OOO");
+}
+
+function maskTextValueOnly(text: string): string {
+  const HYPH = "[-\\u2010\\u2011\\u2012\\u2013\\u2212]";
+  const reBizNo = new RegExp(`\\b\\d{3}${HYPH}\\d{2}${HYPH}\\d{3,5}\\b`, "g");
+  const rePhone = new RegExp(`\\b0\\d{1,2}${HYPH}\\d{3,4}${HYPH}\\d{4}\\b`, "g");
+  const reOnlineNo = new RegExp(`\\b20\\d{2}${HYPH}[^\\s<"']{2,40}${HYPH}\\d{2,6}\\b`, "g");
+  const reSeoulAddr = /\uC11C\uC6B8(?:\uD2B9\uBCC4\uC2DC|\uC2DC)?[^<\n"']{0,80}\d{1,4}[^<\n"']{0,80}/g;
+
+  let out = text;
+
+  // Brand rename
+  out = out.split(BRAND.old).join(BRAND.next);
+
+  // Title rename
+  out = out.replace(/\uD55C\uAD6D\s*\uC0AC\uC5C5\uC790/g, STR.kr.bizInfoTitle);
+
+  // Direct sensitive values
+  out = out.replace(new RegExp(escapeRegExp(STR.sensitive.companyEn), "gi"), "OOO");
+  out = out.replace(new RegExp(escapeRegExp(STR.sensitive.nameEn), "gi"), "OOO");
+  out = out.replace(new RegExp(escapeRegExp(STR.sensitive.nameKr), "g"), "OOO");
+  out = out.replace(new RegExp(escapeRegExp(STR.sensitive.domain), "gi"), "OOO");
+
+  // Generic value patterns
+  out = out.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "OOO");
+  out = out.replace(/[A-Za-z0-9._%+-]+@OOO\b/g, "OOO");
+  out = out.replace(reBizNo, "OOO");
+  out = out.replace(rePhone, "OOO");
+  out = out.replace(reOnlineNo, "OOO");
+  out = out.replace(reSeoulAddr, "OOO");
+
+  // Keep labels, mask values only.
+  out = replaceLabelValue(out, STR.kr.labelBusinessNo, "\\S+");
+  out = replaceLabelValue(out, STR.kr.labelOnlineNo, "\\S+");
+  out = replaceLabelValue(out, STR.kr.labelCompany, "[^\\n<\"']+");
+  out = replaceLabelValue(out, STR.kr.labelOwner, "[^\\n<\"']+");
+  out = replaceLabelValue(out, STR.kr.labelAddress, "[^\\n<\"']+");
+  out = replaceLabelValue(out, STR.kr.labelEmail, "\\S+");
+  out = replaceLabelValue(out, STR.kr.labelPhoneNo, "\\S+");
+  out = replaceLabelValue(out, STR.kr.labelPhone, "\\S+");
+
+  return out;
+}
+
+function escapeRegExp(value: string): string {
+  // NOTE: Keep this regex free of the "${" substring (template literals).
+  return value.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
+}
+
+function notFoundHtml(pathname: string): string {
+  const safePath = escapeHtml(pathname);
+  return `<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${BRAND.next}</title>
+    ${STYLE_BLOCK}
+  </head>
+  <body>
+    <div style="max-width: 760px; margin: 40px auto; color: #111;">
+      <h1>404</h1>
+      <p>Not found: <code>${safePath}</code></p>
+    </div>
+  </body>
+</html>`;
+}
+
+function injectGlobalBlocks(html: string): string {
+  let out = html;
+
+  function insertIntoHead(source: string, injection: string): string {
+    const lower = source.toLowerCase();
+    const idx = lower.lastIndexOf("</head>");
+    if (idx === -1) {
+      return `${injection}${source}`;
+    }
+    // Avoid String.replace() here because replacement strings treat $& specially.
+    return `${source.slice(0, idx)}${injection}${source.slice(idx)}`;
+  }
+
+  if (!out.includes(`id="global-style-patch"`)) {
+    out = insertIntoHead(out, STYLE_BLOCK);
+  }
+
+  if (!out.includes(`id="global-dom-patch"`)) {
+    out = insertIntoHead(out, SCRIPT_BLOCK);
+  }
+
+  return out;
+}
+
+function sanitizeServerHtml(html: string): string {
+  let out = maskTextValueOnly(html);
+
+  // Replace favicon with a solid green one.
+  out = out.replace(
+    /(<link[^>]*\bhref=["'])[^"']*(["'][^>]*\brel=["'](?:shortcut\s+icon|icon)["'][^>]*>)/gi,
+    `$1${FAVICON_HREF}$2`
+  );
+  out = out.replace(
+    /(<link[^>]*\brel=["'](?:shortcut\s+icon|icon)["'][^>]*\bhref=["'])[^"']*(["'][^>]*>)/gi,
+    `$1${FAVICON_HREF}$2`
+  );
+  out = out.replace(/\/saju-logo\.png/g, HEADER_LOGO_HREF);
+  out = out.replace(/\/example-logo\.svg/g, HEADER_LOGO_HREF);
+
+  // Force header logo size on first SSR paint so it does not appear tiny before JS patching.
+  out = out.replace(
+    /<a([^>]*\bhref=["']\/["'][^>]*)>\s*<img[^>]*\balt=["']logo["'][^>]*>\s*<\/a>/gi,
+    `<a$1><img alt="logo" width="100" height="40" class="h-12 w-auto object-contain" style="color:transparent;height:28px;width:72px;max-width:none;object-fit:contain;object-position:center;" src="${HEADER_LOGO_HREF}"/></a>`
+  );
+
+  // If stale "(logo)" placeholders exist, restore an image tag.
+  out = out.replace(
+    /<a([^>]*\bhref=["']\/["'][^>]*)>\s*<span[^>]*\bdata-logo-text=["']1["'][^>]*>\s*\(logo\)\s*<\/span>\s*<\/a>/gi,
+    `<a$1><img alt="logo" width="100" height="40" class="h-12 w-auto object-contain" style="color:transparent;height:28px;width:72px;max-width:none;object-fit:contain;object-position:center;" src="${HEADER_LOGO_HREF}"/></a>`
+  );
+
+  // Remove the "US business" section from SSR HTML.
+  out = out.replace(
+    /<section[^>]*>\s*<h2[^>]*>\s*\uBBF8\uAD6D\s*\uC0AC\uC5C5\uC790\s*<\/h2>[\s\S]*?<\/section>/gi,
+    ""
+  );
+
+  // Meta/title masking
+  out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>${BRAND.next}</title>`);
+  out = out.replace(
+    /(<meta[^>]*property=["']og:title["'][^>]*content=["'])[^"']*(["'][^>]*>)/i,
+    `$1${BRAND.next}$2`
+  );
+  out = out.replace(
+    /(<meta[^>]*name=["']twitter:title["'][^>]*content=["'])[^"']*(["'][^>]*>)/i,
+    `$1${BRAND.next}$2`
+  );
+  out = out.replace(
+    /(<meta[^>]*property=["']og:site_name["'][^>]*content=["'])[^"']*(["'][^>]*>)/i,
+    `$1${BRAND.next}$2`
+  );
+
+    // Remap mirrored Next assets to the local public mirror directory.
+  out = out.replace(/(["'])\/_next\/static\//g, "$1/mirror_next/static/");
+  // Social href masking
+  out = out.replace(/href=["']https?:\/\/(www\.)?instagram\.com\/[^"']*["']/gi, 'href="about:blank"');
+  out = out.replace(/href=["']https?:\/\/x\.com\/[^"']*["']/gi, 'href="about:blank"');
+
+  return out;
+}
+
+async function render(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  const page = await resolveMirroredPage(url.pathname, url.searchParams);
+
+  if (!page) {
+    if (hasAssetExtension(url.pathname)) {
+      return new Response("", { status: 404 });
+    }
+    return new Response(notFoundHtml(url.pathname), {
+      status: 404,
+      headers: HTML_HEADERS,
+    });
+  }
+
+  try {
+    const html = await readMirroredPageHtml(page);
+    const sanitized = sanitizeServerHtml(html);
+    const withPatches = injectGlobalBlocks(sanitized);
+    return new Response(withPatches, { status: 200, headers: HTML_HEADERS });
+  } catch {
+    if (hasAssetExtension(url.pathname)) {
+      return new Response("", { status: 404 });
+    }
+    return new Response(notFoundHtml(url.pathname), {
+      status: 404,
+      headers: HTML_HEADERS,
+    });
+  }
+}
+
+export async function GET(request: Request): Promise<Response> {
+  return render(request);
+}
+
+export async function HEAD(request: Request): Promise<Response> {
+  const response = await render(request);
+  return new Response(null, {
+    status: response.status,
+    headers: response.headers,
+  });
+}
