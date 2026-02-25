@@ -10,16 +10,14 @@
     "check:env": "node scripts/check-env.mjs",
     "preflight": "node scripts/preflight.mjs",
     "ops:snapshot": "node scripts/ops-snapshot.mjs",
-    "smoke:db": "node scripts/smoke-firestore.mjs",
-    "deploy:firestore": "npx firebase-tools@latest deploy --only firestore:rules,firestore:indexes --project saju-web-774c2 --non-interactive",
     "verify": "npm run typecheck && npm run build",
-    "verify:all": "npm run preflight && npm run verify && npm run smoke:db"
+    "verify:all": "npm run preflight && npm run verify"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.8.0",
+    "@supabase/supabase-js": "^2.97.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "firebase": "^12.9.0",
-    "firebase-admin": "^13.6.1",
     "next": "^14.2.5",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -27,7 +25,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.58.2",
-    "@types/node": "^20.14.10",
+    "@types/node": "20.19.33",
     "@types/react": "^18.3.3",
     "autoprefixer": "^10.4.19",
     "postcss": "^8.4.38",

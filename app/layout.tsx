@@ -96,7 +96,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="bg-bg-base text-text-primary antialiased">
         <GoogleAnalytics />
-        <div className="mx-auto min-h-screen max-w-[760px] bg-white">
+        <div
+          className="mx-auto min-h-screen max-w-[760px] bg-white"
+          style={{ backgroundImage: "url('/격자무늬 배경.avif')", backgroundRepeat: "repeat", backgroundSize: "auto" }}
+        >
           {/* Header */}
           <SiteHeader />
 

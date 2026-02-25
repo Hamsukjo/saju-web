@@ -1,14 +1,14 @@
 ﻿const required = [
-  "FIREBASE_SERVICE_ACCOUNT_KEY",
-  "GOOGLE_APPLICATION_CREDENTIALS"
+  "NEXT_PUBLIC_SUPABASE_URL",
+  "NEXT_PUBLIC_SUPABASE_ANON_KEY"
 ];
 
-const hasAny = required.some((name) => Boolean(process.env[name]));
+const missing = required.filter((name) => !process.env[name]);
 
-if (!hasAny) {
-  console.error("[check-env] Missing Firebase admin credential source.");
-  console.error("Set FIREBASE_SERVICE_ACCOUNT_KEY or GOOGLE_APPLICATION_CREDENTIALS.");
+if (missing.length > 0) {
+  console.error("[check-env] Missing required environment variables:");
+  missing.forEach((name) => console.error(`  - ${name}`));
   process.exit(1);
 }
 
-console.log("[check-env] OK: Firebase admin credential source configured.");
+console.log("[check-env] OK: Supabase environment variables configured.");

@@ -1,14 +1,16 @@
 ﻿"use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "../../lib/utils";
+// We temporarily keep auth logic, will update with Supabase later.
 import { getIdToken } from "../lib/auth-token";
 
 const tabs = [
-  { href: "/service/saju", label: "사주", sub: "운세 풀이", icon: "🩺" },
-  { href: "/service/goonghap", label: "궁합", sub: "연인 궁합", icon: "❤️‍🩹" },
-  { href: "/service/fortune", label: "운세", sub: "2026 신년", icon: "💊" },
+  { href: "/service/saju", img: "/3사주.jpg", imgWidth: 50, imgHeight: 25, sub: "용하다고 소문난 사주", iconImg: "/8사주아이콘.jpg" },
+  { href: "/service/goonghap", img: "/4궁합.jpg", imgWidth: 50, imgHeight: 25, sub: "우리 궁합은 몇점?", iconImg: "/9궁합아이콘.png" },
+  { href: "/service/fortune", img: "/5운세.jpg", imgWidth: 50, imgHeight: 25, sub: "2026 신년운세", iconImg: "/10운세아이콘.png" },
 ];
 
 export default function SiteTabs() {
@@ -16,16 +18,12 @@ export default function SiteTabs() {
   const router = useRouter();
 
   function onTabClick(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
-    if (getIdToken()) return;
-    // Allow guest access if it's the new guest result flow (optional, but specific to this component logic)
-    // For now, keep original logic: prevent defaults if not logged in.
-    e.preventDefault();
-    router.push("/auth/login");
+    /* If needed, prevent default based on Supabase auth later */
   }
 
   return (
-    <nav className="fixed bottom-0 left-1/2 z-40 grid h-[84px] w-full min-w-[320px] max-w-[760px] -translate-x-1/2 grid-cols-3 border-t border-border bg-white pb-safe">
-      {tabs.map((tab) => {
+    <nav className="fixed bottom-0 left-1/2 z-40 grid h-[84px] w-full min-w-[320px] max-w-[760px] -translate-x-1/2 grid-cols-3 pb-safe shadow-[0_-2px_10px_rgba(0,0,0,0.03)] border-t border-border/50" style={{ backgroundColor: '#fefffe' }}>
+      {tabs.map((tab, idx) => {
         const active = pathname?.startsWith(tab.href) || false;
         return (
           <Link
@@ -33,20 +31,28 @@ export default function SiteTabs() {
             href={tab.href}
             onClick={(e) => onTabClick(e, tab.href)}
             className={cn(
-              "flex flex-col items-center justify-center p-2 transition-colors hover:bg-bg-base/50",
-              active && "bg-brand-kakao/10"
+              "flex flex-col items-center justify-center p-1 transition-colors hover:bg-gray-50 relative",
+              idx !== 0 && "border-l border-border/50",
+              active && "bg-gray-50/50"
             )}
           >
-            <span className="mb-1 text-2xl">{tab.icon}</span>
-            <span
-              className={cn(
-                "text-base font-bold text-text-secondary",
-                active && "text-text-primary"
-              )}
-            >
-              {tab.label}
+            <div className="mb-0.5 flex h-7 w-7 items-center justify-center">
+              <img src={tab.iconImg} alt="" className="h-full w-full object-contain" />
+            </div>
+            <div className="relative mb-0.5 flex h-6 items-center justify-center">
+              <img
+                src={tab.img}
+                alt={tab.sub}
+                className="h-full w-auto object-contain"
+                onError={(e) => {
+                  // Fallback if image not uploaded yet
+                  (e.target as HTMLImageElement).style.display = 'none';
+                }}
+              />
+            </div>
+            <span className={cn("text-[10px] text-gray-400 font-medium", active && "text-pink-400")}>
+              {tab.sub}
             </span>
-            <span className="text-xs text-text-tertiary">{tab.sub}</span>
           </Link>
         );
       })}

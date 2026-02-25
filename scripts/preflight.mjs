@@ -16,22 +16,32 @@ function exists(rel) {
   return fs.existsSync(path.join(root, rel));
 }
 
+// Check no leftover public/_next
 if (exists("public/_next")) {
   fail("public/_next forbidden", "Rename or remove public/_next to avoid Next.js route conflict");
 } else {
   ok("public/_next forbidden", "clean");
 }
 
-if (process.env.FIREBASE_SERVICE_ACCOUNT_KEY || process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-  ok("firebase credential source", "configured");
+// Check Supabase env vars
+if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+  ok("supabase env vars", "configured");
 } else {
-  fail("firebase credential source", "Set FIREBASE_SERVICE_ACCOUNT_KEY or GOOGLE_APPLICATION_CREDENTIALS");
+  fail("supabase env vars", "Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY");
 }
 
-const requiredFiles = ["firebase.json", "firestore.rules", "firestore.indexes.json", ".firebaserc"];
+// Check essential project files
+const requiredFiles = ["package.json", "next.config.mjs", "tailwind.config.ts"];
 for (const f of requiredFiles) {
   if (exists(f)) ok(`file:${f}`);
   else fail(`file:${f}`, "missing");
+}
+
+// Check backend exists
+if (exists("backend/main.py")) {
+  ok("backend", "FastAPI main.py found");
+} else {
+  fail("backend", "backend/main.py missing");
 }
 
 const hasFail = checks.some((c) => !c.ok);

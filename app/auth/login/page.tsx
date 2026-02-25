@@ -3,30 +3,19 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import {
-  createUserWithEmailAndPassword,
-  GoogleAuthProvider,
-  OAuthProvider,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  UserCredential,
-} from "firebase/auth";
 
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
-import { saveIdToken } from "../../lib/auth-token";
-import { getFirebaseWebAuth } from "../../lib/firebase-client";
+import { createBrowserClient } from "@supabase/ssr";
+
+function getSupabase() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  return createBrowserClient(url, key);
+}
 
 type AuthMode = "signin" | "signup";
-
-function getErrorMessage(err: unknown): string {
-  if (!(err instanceof Error)) return "알 수 없는 오류";
-  if (err.message.includes("auth/configuration-not-found"))
-    return "Firebase Console에서 해당 로그인 공급자 설정이 필요합니다.";
-  if (err.message.includes("auth/popup-closed-by-user"))
-    return "로그인 팝업이 닫혔습니다.";
-  return err.message;
-}
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -37,80 +26,34 @@ export default function LoginPage() {
 
   const router = useRouter();
 
-  async function handleSuccess(cred: UserCredential) {
-    const idToken = await cred.user.getIdToken(true);
-    saveIdToken(idToken);
-    setMessage("로그인 성공!");
-    router.replace("/my-page");
+  async function onKakao() {
+    const supabase = getSupabase();
+    if (!supabase) { setMessage("Supabase 설정이 필요합니다."); return; }
+    setLoading(true);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "kakao",
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (error) setMessage(`카카오 로그인 실패: ${error.message}`);
+    setLoading(false);
   }
 
   async function onGoogle() {
-    const auth = getFirebaseWebAuth();
-    if (!auth) {
-      setMessage("Firebase 설정이 필요합니다.");
-      return;
-    }
+    const supabase = getSupabase();
+    if (!supabase) { setMessage("Supabase 설정이 필요합니다."); return; }
     setLoading(true);
-    setMessage("");
-    try {
-      const cred = await signInWithPopup(auth, new GoogleAuthProvider());
-      await handleSuccess(cred);
-    } catch (err) {
-      setMessage(`구글 로그인 실패: ${getErrorMessage(err)}`);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function onKakao() {
-    const auth = getFirebaseWebAuth();
-    if (!auth) {
-      setMessage("Firebase 설정이 필요합니다.");
-      return;
-    }
-    setLoading(true);
-    setMessage("");
-    try {
-      const cred = await signInWithPopup(
-        auth,
-        new OAuthProvider("oidc.kakao")
-      );
-      await handleSuccess(cred);
-    } catch (err) {
-      setMessage(`카카오 로그인 실패: ${getErrorMessage(err)}`);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function onNaver() {
-    const auth = getFirebaseWebAuth();
-    if (!auth) {
-      setMessage("Firebase 설정이 필요합니다.");
-      return;
-    }
-    setLoading(true);
-    setMessage("");
-    try {
-      const cred = await signInWithPopup(
-        auth,
-        new OAuthProvider("oidc.naver")
-      );
-      await handleSuccess(cred);
-    } catch (err) {
-      setMessage(`네이버 로그인 실패: ${getErrorMessage(err)}`);
-    } finally {
-      setLoading(false);
-    }
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (error) setMessage(`구글 로그인 실패: ${error.message}`);
+    setLoading(false);
   }
 
   async function onEmailSubmit(e: FormEvent) {
     e.preventDefault();
-    const auth = getFirebaseWebAuth();
-    if (!auth) {
-      setMessage("Firebase 설정이 필요합니다.");
-      return;
-    }
+    const supabase = getSupabase();
+    if (!supabase) { setMessage("Supabase 설정이 필요합니다."); return; }
 
     const eTrim = email.trim();
     if (!eTrim || !password) {
@@ -121,15 +64,17 @@ export default function LoginPage() {
     setLoading(true);
     setMessage("");
     try {
-      const cred =
-        mode === "signin"
-          ? await signInWithEmailAndPassword(auth, eTrim, password)
-          : await createUserWithEmailAndPassword(auth, eTrim, password);
-      await handleSuccess(cred);
-    } catch (err) {
-      setMessage(
-        `${mode === "signin" ? "로그인" : "회원가입"} 실패: ${getErrorMessage(err)}`
-      );
+      if (mode === "signin") {
+        const { error } = await supabase.auth.signInWithPassword({ email: eTrim, password });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.auth.signUp({ email: eTrim, password });
+        if (error) throw error;
+      }
+      setMessage("로그인 성공!");
+      router.replace("/");
+    } catch (err: any) {
+      setMessage(`${mode === "signin" ? "로그인" : "회원가입"} 실패: ${err.message || "알 수 없는 오류"}`);
     } finally {
       setLoading(false);
     }
@@ -154,32 +99,9 @@ export default function LoginPage() {
           disabled={loading}
           className="flex w-full items-center gap-3 rounded-xl bg-[#FEE500] px-4 py-3.5 text-sm font-medium text-[#191919] transition-opacity hover:opacity-90 disabled:opacity-50"
         >
-          <Image
-            src="/icons/kakao.svg"
-            alt="카카오"
-            width={24}
-            height={24}
-            sizes="24px"
-          />
+          <Image src="/icons/kakao.svg" alt="카카오" width={24} height={24} sizes="24px" />
           <span className="flex-1">카카오로 시작하기</span>
           <span className="text-black/30">→</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onNaver}
-          disabled={loading}
-          className="flex w-full items-center gap-3 rounded-xl bg-[#18A53A] px-4 py-3.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-        >
-          <Image
-            src="/icons/naver.svg"
-            alt="네이버"
-            width={24}
-            height={24}
-            sizes="24px"
-          />
-          <span className="flex-1">네이버로 시작하기</span>
-          <span className="text-white/30">→</span>
         </button>
 
         <button
@@ -188,13 +110,7 @@ export default function LoginPage() {
           disabled={loading}
           className="flex w-full items-center gap-3 rounded-xl border border-border bg-white px-4 py-3.5 text-sm font-medium text-text-primary transition-colors hover:bg-bg-base disabled:opacity-50"
         >
-          <Image
-            src="/icons/google.svg"
-            alt="구글"
-            width={24}
-            height={24}
-            sizes="24px"
-          />
+          <Image src="/icons/google.svg" alt="구글" width={24} height={24} sizes="24px" />
           <span className="flex-1">Google 계정으로 시작</span>
           <span className="text-text-tertiary">→</span>
         </button>
@@ -212,20 +128,14 @@ export default function LoginPage() {
         <button
           type="button"
           onClick={() => setMode("signin")}
-          className={`rounded-lg py-2.5 text-sm font-medium transition-all ${mode === "signin"
-              ? "bg-white text-text-primary shadow-sm"
-              : "text-text-secondary"
-            }`}
+          className={`rounded-lg py-2.5 text-sm font-medium transition-all ${mode === "signin" ? "bg-white text-text-primary shadow-sm" : "text-text-secondary"}`}
         >
           로그인
         </button>
         <button
           type="button"
           onClick={() => setMode("signup")}
-          className={`rounded-lg py-2.5 text-sm font-medium transition-all ${mode === "signup"
-              ? "bg-white text-text-primary shadow-sm"
-              : "text-text-secondary"
-            }`}
+          className={`rounded-lg py-2.5 text-sm font-medium transition-all ${mode === "signup" ? "bg-white text-text-primary shadow-sm" : "text-text-secondary"}`}
         >
           회원가입
         </button>
@@ -234,41 +144,15 @@ export default function LoginPage() {
       {/* Email Form */}
       <form onSubmit={onEmailSubmit} className="space-y-3">
         <div>
-          <label
-            htmlFor="email"
-            className="mb-1 block text-sm font-medium text-text-primary"
-          >
-            이메일
-          </label>
-          <Input
-            id="email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="name@example.com"
-          />
+          <label htmlFor="email" className="mb-1 block text-sm font-medium text-text-primary">이메일</label>
+          <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" />
         </div>
         <div>
-          <label
-            htmlFor="pw"
-            className="mb-1 block text-sm font-medium text-text-primary"
-          >
-            비밀번호
-          </label>
-          <Input
-            id="pw"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="8자 이상"
-          />
+          <label htmlFor="pw" className="mb-1 block text-sm font-medium text-text-primary">비밀번호</label>
+          <Input id="pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="8자 이상" />
         </div>
         <Button type="submit" fullWidth size="lg" disabled={loading} className="font-bold">
-          {loading
-            ? "처리 중..."
-            : mode === "signin"
-              ? "이메일로 시작"
-              : "이메일로 가입"}
+          {loading ? "처리 중..." : mode === "signin" ? "이메일로 시작" : "이메일로 가입"}
         </Button>
       </form>
 

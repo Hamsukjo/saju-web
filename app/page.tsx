@@ -38,15 +38,15 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-84px-56px)] bg-bg-base">
+    <div className="min-h-[calc(100vh-84px-56px)]">
       {/* Hero Section */}
-      <section className="flex flex-col items-center justify-center space-y-4 bg-brand-blue px-5 pb-16 pt-10 text-center text-white sm:space-y-6 sm:px-8 sm:pb-20 sm:pt-14">
-        <h1 className="text-2xl font-bold leading-tight sm:text-4xl">
+      <section className="flex flex-col items-center justify-center space-y-3 px-5 pb-8 pt-8 text-center sm:space-y-4 sm:px-8 sm:pb-12 sm:pt-10">
+        <h1 className="text-2xl font-extrabold leading-tight text-gray-800 sm:text-3xl">
           2026년 당신의 운세,
           <br />
-          병원 진단서처럼 명쾌하게.
+          <span className="text-brand-blue">병원 진단서</span>처럼 명쾌하게.
         </h1>
-        <p className="text-sm opacity-90 sm:text-lg">
+        <p className="text-sm text-gray-500 sm:text-base">
           복잡한 한자 없이 결론만 알려드려요.
           <br />
           지금 바로 무료로 요약 진단을 받아보세요.
@@ -54,11 +54,11 @@ export default function HomePage() {
       </section>
 
       {/* Input Section (Floating Card) */}
-      <section className="-mt-10 px-4 sm:-mt-12 sm:px-6">
-        <Card className="mx-auto max-w-md shadow-lg">
+      <section className="px-4 sm:px-6">
+        <Card className="mx-auto max-w-md border border-border/60 shadow-card">
           <CardContent className="space-y-4 p-5 sm:p-6">
             <h2 className="text-lg font-bold text-text-primary sm:text-xl">
-              1분 만에 내 사주 진단하기
+              🩺 1분 만에 내 사주 진단하기
             </h2>
             <form onSubmit={handleStart} className="space-y-3">
               <div>
@@ -104,12 +104,11 @@ export default function HomePage() {
       </section>
 
       {/* Social Proof / Trust */}
-      <section className="mx-auto mt-8 max-w-md px-4 text-center sm:mt-12 sm:px-6">
+      <section className="mx-auto mt-6 max-w-md px-4 text-center sm:mt-8 sm:px-6">
         <p className="mb-3 text-xs text-text-tertiary sm:mb-4 sm:text-sm">
           이미 <span className="font-bold text-brand-blue">12,403명</span>이
           진단을 받았어요
         </p>
-        {/* Horizontal scroll on mobile */}
         <div className="flex gap-3 overflow-x-auto px-1 pb-2 scrollbar-hide">
           {[
             "소름 돋네요..",
@@ -118,11 +117,32 @@ export default function HomePage() {
           ].map((text, i) => (
             <div
               key={i}
-              className="flex shrink-0 items-center rounded-xl bg-white px-4 py-2.5 shadow-sm"
+              className="flex shrink-0 items-center rounded-xl border border-border/40 bg-white/80 px-4 py-2.5 shadow-sm backdrop-blur-sm"
             >
               <span className="mr-2 text-sm">⭐⭐⭐⭐⭐</span>
               <span className="whitespace-nowrap text-xs text-text-secondary sm:text-sm">{text}</span>
             </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Service Quick Links */}
+      <section className="mx-auto mt-6 mb-8 max-w-md px-4 sm:mt-8 sm:px-6">
+        <div className="grid grid-cols-3 gap-3">
+          {[
+            { href: "/service/saju", icon: "/8사주아이콘.jpg", label: "사주", desc: "용하다고 소문난" },
+            { href: "/service/goonghap", icon: "/9궁합아이콘.png", label: "궁합", desc: "우리 궁합은 몇점?" },
+            { href: "/service/fortune", icon: "/10운세아이콘.png", label: "운세", desc: "2026 신년운세" },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="flex flex-col items-center rounded-2xl border border-border/40 bg-white/80 p-4 shadow-sm backdrop-blur-sm transition-all hover:shadow-md hover:-translate-y-0.5"
+            >
+              <img src={item.icon} alt={item.label} className="mb-2 h-12 w-12 object-contain" />
+              <span className="text-sm font-bold text-text-primary">{item.label}</span>
+              <span className="mt-0.5 text-[10px] text-text-tertiary">{item.desc}</span>
+            </Link>
           ))}
         </div>
       </section>

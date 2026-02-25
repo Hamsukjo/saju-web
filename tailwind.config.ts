@@ -16,8 +16,9 @@ const config: Config = {
         },
         bg: {
           base: "#F2F4F6",
-          surface: "#FFFFFF",
+          surface: "#fbfcfc",
         },
+        white: "#fbfcfc",
         text: {
           primary: "#191F28",
           secondary: "#8B95A1",
